@@ -221,8 +221,12 @@
 
     <div class="grp" id="bulkBox" style="display:none">
       <h3>명단</h3>
-      <label class="f"><span>명단 목록 <em>· 한 줄에 한 명 — 닉네임,이메일 (이메일은 초안 저장 시에만 필요)</em></span>
-        <textarea id="list" placeholder="필요쌤,pilyossam@naver.com&#10;소담이,sodam@gmail.com&#10;포도킹"></textarea></label>
+      <div class="r2">
+        <label class="f"><span>닉네임 <em>· 한 줄에 한 명</em></span>
+          <textarea id="list" placeholder="필요쌤&#10;소담이&#10;포도킹"></textarea></label>
+        <label class="f"><span>이메일 <em>· 같은 줄끼리 매칭</em></span>
+          <textarea id="listEmail" placeholder="pilyossam@naver.com&#10;sodam@gmail.com&#10;"></textarea></label>
+      </div>
       <div class="count" id="cnt">0명</div>
       <label class="f" style="margin-top:10px"><span>또는 CSV 업로드 <em>· 1열 닉네임, 2열 이메일</em></span>
         <input type="file" id="csv" accept=".csv,.txt" style="font-size:12px"></label>
@@ -444,26 +448,41 @@
   $('accent').addEventListener('input',e=>setAccent(e.target.value));
 
   function entries(){
-    return $('list').value.split('\n').map(s=>s.trim()).filter(Boolean)
-      .map(l=>{const p=l.split(/[,\t]/).map(x=>x.trim());return{nick:p[0],email:p[1]||''};})
-      .filter(x=>x.nick);
+    const nicks=$('list').value.split('\n');
+    const mails=$('listEmail').value.split('\n');
+    const n=Math.max(nicks.length,mails.length),out=[];
+    for(let i=0;i<n;i++){
+      let raw=(nicks[i]||'').trim(),em=(mails[i]||'').trim();
+      if(/[,\t]/.test(raw)){const p=raw.split(/[,\t]/).map(x=>x.trim());raw=p[0];em=em||p[1]||'';}
+      if(raw)out.push({nick:raw,email:em});
+    }
+    return out;
   }
   function names(){return entries().map(x=>x.nick);}
   const isEmail=s=>/^\S+@\S+\.\S+$/.test(s);
   function updateCnt(){
-    const es=entries(),m=es.filter(x=>isEmail(x.email)).length;
-    $('cnt').textContent=es.length+'명'+(m?` · 이메일 ${m}명`:'');
+    const es=entries();
+    const ok=es.filter(x=>isEmail(x.email)).length;
+    const bad=es.filter(x=>x.email&&!isEmail(x.email)).length;
+    let t=es.length+'명';
+    if(ok)t+=` · 이메일 ${ok}명`;
+    if(ok&&ok<es.length)t+=` (없음 ${es.length-ok}명)`;
+    if(bad)t+=` · ⚠형식오류 ${bad}건`;
+    $('cnt').textContent=t;
   }
   $('list').addEventListener('input',updateCnt);
+  $('listEmail').addEventListener('input',updateCnt);
   $('csv').addEventListener('change',e=>{
     const f=e.target.files[0];if(!f)return;
     const r=new FileReader();
     r.onload=()=>{
-      const rows=String(r.result).split(/\r?\n/)
-        .map(l=>l.split(',').slice(0,2).map(x=>x.trim()).filter(Boolean).join(','))
-        .filter(Boolean);
-      if(rows.length&&/닉네임|이름|성명|name/i.test(rows[0]))rows.shift();
-      $('list').value=rows.join('\n');updateCnt();
+      let rows=String(r.result).split(/\r?\n/)
+        .map(l=>l.split(',').slice(0,2).map(x=>x.trim()))
+        .filter(c=>c[0]);
+      if(rows.length&&/닉네임|이름|성명|name/i.test(rows[0][0]))rows.shift();
+      $('list').value=rows.map(c=>c[0]).join('\n');
+      $('listEmail').value=rows.map(c=>c[1]||'').join('\n');
+      updateCnt();
     };
     r.readAsText(f,'utf-8');
   });
@@ -600,4 +619,3 @@
 </script>
 </body>
 </html>
-
